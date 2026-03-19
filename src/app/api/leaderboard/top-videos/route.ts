@@ -27,11 +27,15 @@ export async function GET(req: Request) {
 
     const supabase = supabaseAdmin()
     
-    // If campaign_id is missing, we aggregate across ALL campaigns (all employees)
+    // If campaign_id is missing, we aggregate across ALL sources
     let requiredHashtags: string[] | null = null
     let employeeIds: string[] = []
+    // Direct usernames from analytics_tracked_accounts + campaign_participants (no employee needed)
+    const directTTUsernames = new Set<string>()
+    const directIGUsernames = new Set<string>()
+    const directYTChannels = new Set<string>()
+
     if (filterMode === 'no_campaign') {
-      // Get campaigns that have NO required_hashtags
       const { data: allCamps } = await supabase
         .from('campaigns')
         .select('id, required_hashtags')
@@ -46,22 +50,66 @@ export async function GET(req: Request) {
         const empSet = new Set((emps || []).map((e: any) => String(e.employee_id)))
         employeeIds = Array.from(empSet)
       }
-      // No hashtag filter needed for no_campaign mode
     } else if (!campaignId) {
-      // All employees (role=karyawan)
+      // All employees
       const { data: emps } = await supabase
         .from('users')
         .select('id')
         .eq('role','karyawan')
       employeeIds = (emps||[]).map((r:any)=> String(r.id))
+
+      // Also include ALL tracked accounts (Quick Add without account)
+      const { data: tracked } = await supabase
+        .from('analytics_tracked_accounts')
+        .select('platform, username')
+      for (const t of tracked || []) {
+        const u = (t.username || '').toLowerCase().replace(/^@+/, '')
+        if (!u) continue
+        if (t.platform === 'tiktok') directTTUsernames.add(u)
+        else if (t.platform === 'instagram') directIGUsernames.add(u)
+      }
+
+      // Also include campaign_participants usernames
+      const { data: campTT } = await supabase.from('campaign_participants').select('tiktok_username')
+      for (const r of campTT || []) {
+        const u = (r.tiktok_username || '').toLowerCase().replace(/^@+/, '')
+        if (u) directTTUsernames.add(u)
+      }
+      const { data: campIG } = await supabase.from('campaign_instagram_participants').select('instagram_username')
+      for (const r of campIG || []) {
+        const u = (r.instagram_username || '').toLowerCase().replace(/^@+/, '')
+        if (u) directIGUsernames.add(u)
+      }
+      const { data: campYT } = await supabase.from('campaign_youtube_participants').select('youtube_channel_id')
+      for (const r of campYT || []) {
+        const c = ((r as any).youtube_channel_id || '').trim()
+        if (c) directYTChannels.add(c)
+      }
     } else {
-      // Get campaign info including required hashtags
+      // Specific campaign
       const { data: campaign } = await supabase
         .from('campaigns')
         .select('id, name, required_hashtags')
         .eq('id', campaignId)
         .single()
       requiredHashtags = (campaign as any)?.required_hashtags || null
+
+      // Also get direct campaign participants (non-employee)
+      const { data: campTT } = await supabase.from('campaign_participants').select('tiktok_username').eq('campaign_id', campaignId)
+      for (const r of campTT || []) {
+        const u = (r.tiktok_username || '').toLowerCase().replace(/^@+/, '')
+        if (u) directTTUsernames.add(u)
+      }
+      const { data: campIG } = await supabase.from('campaign_instagram_participants').select('instagram_username').eq('campaign_id', campaignId)
+      for (const r of campIG || []) {
+        const u = (r.instagram_username || '').toLowerCase().replace(/^@+/, '')
+        if (u) directIGUsernames.add(u)
+      }
+      const { data: campYT } = await supabase.from('campaign_youtube_participants').select('youtube_channel_id').eq('campaign_id', campaignId)
+      for (const r of campYT || []) {
+        const c = ((r as any).youtube_channel_id || '').trim()
+        if (c) directYTChannels.add(c)
+      }
     }
     
     // Calculate date window
@@ -84,52 +132,34 @@ export async function GET(req: Request) {
         .from('employee_groups')
         .select('employee_id')
         .eq('campaign_id', campaignId)
-      console.log(`[Top Videos] Campaign ${campaignId}: Found ${employees?.length || 0} employees`)
-      if (!employees || employees.length === 0) {
-        return NextResponse.json({ 
-          videos: [], 
-          campaign_id: campaignId,
-          required_hashtags: requiredHashtags,
-          platform, 
-          start: startISO, 
-          end: endISO, 
-          days: windowDays,
-          debug: { employees_count: 0, reason: 'No employees in campaign' }
-        })
-      }
-      employeeIds = employees.map((e: any) => e.employee_id)
+      console.log(`[Top Videos] Campaign ${campaignId}: Found ${employees?.length || 0} employees, ${directTTUsernames.size} direct TT, ${directIGUsernames.size} direct IG`)
+      employeeIds = (employees || []).map((e: any) => e.employee_id)
+      // Don't early-return - direct participants may exist even without employees
     }
 
-    // Get usernames mapping
-    const { data: users } = await supabase
-      .from('users')
-      .select('id, full_name, username, tiktok_username, instagram_username')
-      .in('id', employeeIds)
-    
-    // Fetch aliases for comprehensive lookup
-    const { data: ttAliases } = await supabase
-      .from('user_tiktok_usernames')
-      .select('user_id, tiktok_username')
-      .in('user_id', employeeIds);
-
-    const { data: igAliases } = await supabase
-      .from('user_instagram_usernames')
-      .select('user_id, instagram_username')
-      .in('user_id', employeeIds);
-
-    // Fetch employee participants (legacy/secondary mapping)
-    const { data: ttEmpParts } = await supabase
-      .from('employee_participants')
-      .select('employee_id, tiktok_username')
-      .in('employee_id', employeeIds);
-
-    const { data: igEmpParts } = await supabase
-      .from('employee_instagram_participants')
-      .select('employee_id, instagram_username')
-      .in('employee_id', employeeIds);
+    // Get usernames mapping (only if there are employee IDs)
+    let users: any[] = []
+    let ttAliases: any[] = []
+    let igAliases: any[] = []
+    let ttEmpParts: any[] = []
+    let igEmpParts: any[] = []
+    if (employeeIds.length > 0) {
+      const [usersRes, ttAliasRes, igAliasRes, ttEmpRes, igEmpRes] = await Promise.all([
+        supabase.from('users').select('id, full_name, username, tiktok_username, instagram_username').in('id', employeeIds),
+        supabase.from('user_tiktok_usernames').select('user_id, tiktok_username').in('user_id', employeeIds),
+        supabase.from('user_instagram_usernames').select('user_id, instagram_username').in('user_id', employeeIds),
+        supabase.from('employee_participants').select('employee_id, tiktok_username').in('employee_id', employeeIds),
+        supabase.from('employee_instagram_participants').select('employee_id, instagram_username').in('employee_id', employeeIds),
+      ])
+      users = usersRes.data || []
+      ttAliases = ttAliasRes.data || []
+      igAliases = igAliasRes.data || []
+      ttEmpParts = ttEmpRes.data || []
+      igEmpParts = igEmpRes.data || []
+    }
     
     const userMap = new Map<string, any>()
-    for (const u of users || []) {
+    for (const u of users) {
       userMap.set(u.id, {
         name: u.full_name || u.username || u.tiktok_username || u.instagram_username || u.id,
       })
@@ -145,23 +175,23 @@ export async function GET(req: Request) {
     const norm = (s: string) => s.toLowerCase().replace(/\s+/g,'').replace(/^@+/,'');
 
     // Populate from users table (current)
-    for(const u of users || []) {
+    for(const u of users) {
         if(u.tiktok_username) ttUserToId.set(norm(u.tiktok_username), u.id);
         if(u.instagram_username) igUserToId.set(norm(u.instagram_username), u.id);
         // youtube_channel_id removed from select to prevent crash if column missing
     }
     // Populate from aliases
-    for(const a of ttAliases || []) {
+    for(const a of ttAliases) {
         if(a.tiktok_username) ttUserToId.set(norm(a.tiktok_username), a.user_id);
     }
-    for(const a of igAliases || []) {
+    for(const a of igAliases) {
         if(a.instagram_username) igUserToId.set(norm(a.instagram_username), a.user_id);
     }
     // Populate from employee participants (legacy/secondary)
-    for(const a of ttEmpParts || []) {
+    for(const a of ttEmpParts) {
         if(a.tiktok_username) ttUserToId.set(norm(a.tiktok_username), a.employee_id);
     }
-    for(const a of igEmpParts || []) {
+    for(const a of igEmpParts) {
         if(a.instagram_username) igUserToId.set(norm(a.instagram_username), a.employee_id);
     }
 
@@ -184,8 +214,8 @@ export async function GET(req: Request) {
 
     // === TIKTOK VIDEOS ===
     if (platform === 'all' || platform === 'tiktok') {
-      // Get TikTok usernames for employees
-      const tiktokUsernames = Array.from(ttUserToId.keys());
+      // Get TikTok usernames for employees + direct usernames
+      const tiktokUsernames = Array.from(new Set([...ttUserToId.keys(), ...directTTUsernames]));
 
       console.log(`[Top Videos] TikTok: ${tiktokUsernames.length} usernames to query: ${tiktokUsernames.slice(0, 5).join(', ')}${tiktokUsernames.length > 5 ? '...' : ''}`)
       
@@ -281,8 +311,8 @@ export async function GET(req: Request) {
 
     // === INSTAGRAM VIDEOS ===
     if (platform === 'all' || platform === 'instagram') {
-      // Get Instagram usernames for employees
-      const uniqueIgUsernames = Array.from(igUserToId.keys());
+      // Get Instagram usernames for employees + direct usernames
+      const uniqueIgUsernames = Array.from(new Set([...igUserToId.keys(), ...directIGUsernames]));
 
       console.log(`[Top Videos] Instagram: ${uniqueIgUsernames.length} usernames to query: ${uniqueIgUsernames.slice(0, 5).join(', ')}${uniqueIgUsernames.length > 5 ? '...' : ''}`)
 
@@ -377,7 +407,7 @@ export async function GET(req: Request) {
       // Collect YouTube channels for employees
       const channels: string[] = []
       // from users direct column
-      for (const u of users || []) {
+      for (const u of users) {
         const cid = (u as any).youtube_channel_id; if (cid) channels.push(String(cid).trim())
       }
       // from user_youtube_channels table
@@ -401,6 +431,8 @@ export async function GET(req: Request) {
           }
         }
       }
+      // Merge direct YouTube channels from campaign/tracked
+      for (const c of directYTChannels) channels.push(c)
       const uniqueChannels = Array.from(new Set(channels.filter(Boolean)))
       if (uniqueChannels.length > 0) {
         const { data: ytRows } = await supabase
@@ -475,7 +507,7 @@ export async function GET(req: Request) {
     
     // Get TikTok usernames from users table
     const tiktokUsernamesForCount = Array.from(new Set(
-      (users || [])
+      (users)
         .map((u: any) => u.tiktok_username)
         .filter(Boolean)
         .map((u: string) => u.toLowerCase().replace(/^@+/, ''))
@@ -493,11 +525,13 @@ export async function GET(req: Request) {
         }
       }
     }
+    // Also add direct tracked usernames
+    for (const u of directTTUsernames) tiktokUsernamesForCount.push(u);
     const uniqueTTUsernamesAll = Array.from(new Set(tiktokUsernamesForCount));
     
     // Get Instagram usernames from users table
     const instagramUsernamesForCount = Array.from(new Set(
-      (users || [])
+      (users)
         .map((u: any) => u.instagram_username)
         .filter(Boolean)
         .map((u: string) => u.toLowerCase().replace(/^@+/, ''))
@@ -515,6 +549,8 @@ export async function GET(req: Request) {
         }
       }
     }
+    // Also add direct tracked IG usernames
+    for (const u of directIGUsernames) instagramUsernamesForCount.push(u);
     const uniqueIgUsernamesAll = Array.from(new Set(instagramUsernamesForCount));
     
     // Count unique TikTok videos by taken_at
