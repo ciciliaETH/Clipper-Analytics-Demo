@@ -157,6 +157,96 @@ export default function AdminPage() {
     }
   };
 
+  // Campaign Participants list
+  const [cpList, setCpList] = useState<{ platform: string; username: string; created_at: string }[]>([]);
+  const [cpCampaignId, setCpCampaignId] = useState<string | null>(null);
+  const [cpCampaignName, setCpCampaignName] = useState<string>('');
+  const [cpLoading, setCpLoading] = useState(false);
+  const [cpFilter, setCpFilter] = useState<'all' | 'tiktok' | 'instagram' | 'youtube'>('all');
+  const [cpSearch, setCpSearch] = useState('');
+
+  const loadCampaignParticipants = useCallback(async () => {
+    setCpLoading(true);
+    try {
+      const res = await fetch('/api/admin/campaign-participants');
+      const j = await res.json();
+      if (res.ok) {
+        setCpList(j.participants || []);
+        setCpCampaignId(j.campaignId || null);
+        setCpCampaignName(j.campaignName || '');
+      }
+    } catch (e) {
+      console.error('Failed to load campaign participants', e);
+    } finally {
+      setCpLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { loadCampaignParticipants(); }, [loadCampaignParticipants]);
+
+  const removeCampaignParticipant = async (platform: string, username: string) => {
+    if (!cpCampaignId) return;
+    if (!confirm(`Hapus ${username} (${platform}) dari campaign?`)) return;
+    try {
+      const res = await fetch('/api/admin/campaign-participants', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform, username, campaignId: cpCampaignId }),
+      });
+      if (res.ok) {
+        setCpList(prev => prev.filter(p => !(p.platform === platform && p.username === username)));
+      }
+    } catch (e) {
+      console.error('Failed to remove participant', e);
+    }
+  };
+
+  // Quick Add Username (tanpa buat akun)
+  const [showQuickAdd, setShowQuickAdd] = useState(false);
+  const [quickPlatform, setQuickPlatform] = useState<'tiktok'|'instagram'|'youtube'>('tiktok');
+  const [quickUsername, setQuickUsername] = useState('');
+  const [quickGroupId, setQuickGroupId] = useState<string>('');
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickResults, setQuickResults] = useState<string[]>([]);
+  const [groupsList, setGroupsList] = useState<{ id: string; name: string }[]>([]);
+
+  // Load groups for Quick Add dropdown
+  useEffect(() => {
+    (async () => {
+      try {
+        const s = createClient();
+        const { data } = await s.from('groups').select('id, name').order('name');
+        setGroupsList(data || []);
+      } catch {}
+    })();
+  }, []);
+
+  const handleQuickAdd = async () => {
+    if (!quickUsername.trim()) return;
+    setQuickLoading(true);
+    setQuickResults([]);
+    try {
+      const res = await fetch('/api/admin/quick-add-username', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          platform: quickPlatform,
+          username: quickUsername.trim(),
+          groupId: quickGroupId || undefined,
+        }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j?.error || 'Gagal menambahkan');
+      setQuickResults(j.results || ['Berhasil ditambahkan!']);
+      setQuickUsername('');
+      loadCampaignParticipants();
+    } catch (e: any) {
+      setQuickResults([`Error: ${e.message}`]);
+    } finally {
+      setQuickLoading(false);
+    }
+  };
+
   const openModalForCreate = () => {
     setIsEditing(false);
     setCurrentUser({ role: 'karyawan' });
@@ -492,57 +582,6 @@ export default function AdminPage() {
   });
   const [autoTikTokMode, setAutoTikTokMode] = useState(false); // AUTO-CONTINUE MODE
 
-  // Backfill taken_at state
-  const [runningTakenAt, setRunningTakenAt] = useState(false);
-  const [takenAtResult, setTakenAtResult] = useState<any>(null);
-  const [takenAtPlatform, setTakenAtPlatform] = useState<'instagram' | 'tiktok' | 'all'>('instagram');
-  
-  const runTakenAtBackfill = async () => {
-    if (!confirm(`Backfill taken_at untuk ${takenAtPlatform === 'all' ? 'Instagram & TikTok' : takenAtPlatform}?\nProses akan diloop per 20 items sampai selesai.`)) return;
-    
-    setRunningTakenAt(true);
-    setTakenAtResult(null);
-
-    let totalUp = 0;
-    let totalFail = 0;
-
-    const processBatch = async () => {
-      try {
-        // Use refresh-all endpoint which fetches complete data including taken_at
-        const endpoint = takenAtPlatform === 'instagram'
-          ? '/api/admin/ig/refresh-all'
-          : '/api/admin/tiktok/refresh-all';
-
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ batch_size: 1, delay_ms: 2000 })
-        });
-        const j = await res.json();
-        if (!res.ok) throw new Error(j?.error || 'Gagal refresh');
-
-        totalUp += (j.success || j.updated || 0);
-        totalFail += (j.failed || 0);
-
-        setTakenAtResult({ platform: takenAtPlatform, updated: totalUp, failed: totalFail });
-
-        const remaining = j.remaining ?? j.pagination?.remaining ?? 0;
-        if (remaining > 0) {
-            console.log(`[Refresh] Batch done. ${remaining} remaining. Looping...`);
-            setTimeout(processBatch, 1000);
-        } else {
-            setRunningTakenAt(false);
-            alert(`✅ Refresh selesai!\n\nPlatform: ${takenAtPlatform}\nTotal Updated: ${totalUp}\nTotal Failed: ${totalFail}`);
-        }
-      } catch (e: any) {
-        setRunningTakenAt(false);
-        alert('Error: ' + (e?.message || 'Gagal refresh'));
-      }
-    };
-
-    processBatch();
-  };
-
   const runTikTokBatch = async (continueSession = false, customOffset?: number) => {
     if (!activeCampaignId) {
       alert('Tidak ada campaign aktif');
@@ -749,77 +788,64 @@ export default function AdminPage() {
 
   return (
     <div className="p-3 sm:p-4 md:p-8 min-h-screen" style={{ colorScheme: 'dark' }}>
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-4 sm:mb-8">
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">Manajemen Karyawan</h1>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* Platform selector for taken_at backfill */}
-          <select
-            value={takenAtPlatform}
-            onChange={(e) => setTakenAtPlatform(e.target.value as 'instagram' | 'tiktok' | 'all')}
-            className="rounded-lg px-2 sm:px-3 py-1.5 sm:py-2 bg-gray-800 text-white border border-white/20 text-xs sm:text-sm"
-          >
-            <option value="instagram">IG</option>
-            <option value="tiktok">TT</option>
-            <option value="all">Semua</option>
-          </select>
+      {/* Header */}
+      <div className="mb-6 sm:mb-8">
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">Manajemen Karyawan</h1>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setShowQuickAdd(true)} className="inline-flex items-center gap-2 rounded-xl px-3 sm:px-4 py-2 bg-white/5 border border-white/10 text-white/90 hover:bg-white/10 transition text-xs sm:text-sm">
+              <FaPlus size={10} />
+              <span>Add Username</span>
+            </button>
+            <button onClick={openModalForCreate} className="inline-flex items-center gap-2 rounded-xl px-3 sm:px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/20 text-xs sm:text-sm">
+              <FaPlus size={10} />
+              <span>Add Karyawan</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Action bar */}
+        <div className="flex flex-wrap items-center gap-2 glass rounded-xl px-3 py-2.5">
+          <span className="text-xs text-white/40 font-medium mr-1 hidden sm:inline">Refresh</span>
           <button
-            onClick={runTakenAtBackfill}
-            disabled={runningTakenAt || refreshingTikTok || refreshingIG}
-            className="inline-flex items-center gap-1 sm:gap-2 rounded-xl px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-gradient-to-r from-purple-600 to-purple-700 text-white shadow-lg hover:shadow-xl transition-all border border-white/10 disabled:opacity-50 text-xs sm:text-sm"
-            title="Backfill taken_at (tanggal upload video) untuk posts yang belum ada"
-          >
-            <span className="text-sm sm:text-lg">📅</span>
-            <span className="font-medium">{runningTakenAt ? '...' : <span className="hidden sm:inline">Backfill Taken At</span>}{!runningTakenAt && <span className="sm:hidden">Backfill</span>}</span>
-          </button>
-          {/* Manual TikTok refresh hidden per request */}
-          <button
-            onClick={() => {
-              setAutoTikTokMode(true); // AUTO MODE - NO STOP!
-              runTikTokBatch(false);
-            }}
+            onClick={() => { setAutoTikTokMode(true); runTikTokBatch(false); }}
             disabled={refreshingTikTok}
-            className="inline-flex items-center gap-1 sm:gap-2 rounded-xl px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-gradient-to-r from-emerald-600 to-green-600 text-white shadow-lg hover:shadow-xl transition-all disabled:opacity-50 animate-pulse text-xs sm:text-sm"
-            title="AUTO MODE: Refresh semua akun tanpa henti sampai selesai!"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition border ${
+              autoTikTokMode ? 'bg-emerald-600/20 border-emerald-500/40 text-emerald-300 animate-pulse' : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:bg-white/10'
+            } disabled:opacity-50`}
+            title="Refresh semua akun TikTok"
           >
-            <span className="text-sm sm:text-lg">🚀</span>
-            <span className="font-medium">{autoTikTokMode ? '⚡ AUTO...' : <><span className="hidden sm:inline">⚡ AUTO ALL</span><span className="sm:hidden">⚡ TT</span></>}</span>
+            {autoTikTokMode ? '⚡ Syncing...' : 'TikTok'}
           </button>
-          {/* Manual Instagram refresh hidden per request */}
           <button
-            onClick={() => {
-              setAutoIGMode(true); // AUTO MODE - NO STOP!
-              runIGBatch(false);
-            }}
+            onClick={() => { setAutoIGMode(true); runIGBatch(false); }}
             disabled={refreshingIG}
-            className="inline-flex items-center gap-1 sm:gap-2 rounded-xl px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-gradient-to-r from-orange-600 to-red-600 text-white shadow-lg hover:shadow-xl transition-all disabled:opacity-50 animate-pulse text-xs sm:text-sm"
-            title="AUTO MODE: Refresh semua akun Instagram tanpa henti sampai selesai!"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition border ${
+              autoIGMode ? 'bg-orange-600/20 border-orange-500/40 text-orange-300 animate-pulse' : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:bg-white/10'
+            } disabled:opacity-50`}
+            title="Refresh semua akun Instagram"
           >
-            <span className="text-sm sm:text-lg">🚀</span>
-            <span className="font-medium">{autoIGMode ? '⚡ AUTO...' : <><span className="hidden sm:inline">⚡ AUTO ALL IG</span><span className="sm:hidden">⚡ IG</span></>}</span>
+            {autoIGMode ? '⚡ Syncing...' : 'Instagram'}
           </button>
           <button
-            onClick={() => {
-              setAutoYouTubeMode(true); // AUTO MODE - NO STOP!
-              runYouTubeBatch(false);
-            }}
+            onClick={() => { setAutoYouTubeMode(true); runYouTubeBatch(false); }}
             disabled={refreshingYouTube}
-            className="inline-flex items-center gap-1 sm:gap-2 rounded-xl px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg hover:shadow-xl transition-all disabled:opacity-50 animate-pulse text-xs sm:text-sm"
-            title="AUTO MODE: Refresh semua channel YouTube tanpa henti sampai selesai!"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition border ${
+              autoYouTubeMode ? 'bg-red-600/20 border-red-500/40 text-red-300 animate-pulse' : 'bg-white/5 border-white/10 text-white/70 hover:text-white hover:bg-white/10'
+            } disabled:opacity-50`}
+            title="Refresh semua channel YouTube"
           >
-            <span className="text-sm sm:text-lg">▶️</span>
-            <span className="font-medium">{autoYouTubeMode ? '⚡ AUTO...' : <><span className="hidden sm:inline">⚡ AUTO ALL YT</span><span className="sm:hidden">⚡ YT</span></>}</span>
+            {autoYouTubeMode ? '⚡ Syncing...' : 'YouTube'}
           </button>
+
+          <div className="w-px h-5 bg-white/10 mx-1 hidden sm:block" />
+
           <button
             onClick={runResolveIG}
             disabled={resolvingIG}
-            className="inline-flex items-center gap-1 sm:gap-2 rounded-xl px-2.5 sm:px-5 py-1.5 sm:py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-lg hover:shadow-xl transition-all disabled:opacity-50 text-xs sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium bg-white/5 border border-white/10 text-white/70 hover:text-white hover:bg-white/10 transition disabled:opacity-50"
           >
-            <span className="text-sm sm:text-lg">🔍</span>
-            <span className="font-medium">{resolvingIG ? '...' : <><span className="hidden sm:inline">Resolve Akun Instagram</span><span className="sm:hidden">Resolve IG</span></>}</span>
-          </button>
-          <button onClick={openModalForCreate} className="inline-flex items-center gap-1 sm:gap-2 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/20 text-xs sm:text-sm">
-            <FaPlus />
-            <span><span className="hidden sm:inline">Tambah Karyawan</span><span className="sm:hidden">Tambah</span></span>
+            {resolvingIG ? 'Resolving...' : 'Resolve IG'}
           </button>
         </div>
       </div>
@@ -845,9 +871,9 @@ export default function AdminPage() {
                   <div className="text-[10px] sm:text-xs text-red-300/70">Gagal</div>
                   <div className="text-base sm:text-xl font-bold text-red-400">{igProgress.failed}</div>
                 </div>
-                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-1.5 sm:p-2">
-                  <div className="text-[10px] sm:text-xs text-blue-300/70">Total</div>
-                  <div className="text-base sm:text-xl font-bold text-blue-400">{igProgress.total}</div>
+                <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-1.5 sm:p-2">
+                  <div className="text-[10px] sm:text-xs text-emerald-300/70">Total</div>
+                  <div className="text-base sm:text-xl font-bold text-emerald-400">{igProgress.total}</div>
                 </div>
               </div>
               {igResults && (
@@ -884,7 +910,7 @@ export default function AdminPage() {
             </div>
           )}
           {resolveMsg && (
-            <div className="glass rounded-xl border border-blue-500/30 p-4">
+            <div className="glass rounded-xl border border-emerald-500/30 p-4">
               <div className="flex items-center gap-2 mb-2">
                 <span className="text-2xl">🔍</span>
                 <h3 className="font-semibold text-white">Resolve Instagram User IDs</h3>
@@ -916,7 +942,7 @@ export default function AdminPage() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-white/60">Sudah Diproses:</span>
-                <span className="text-blue-400 font-bold">{igBatchSession.processed.size} akun</span>
+                <span className="text-emerald-400 font-bold">{igBatchSession.processed.size} akun</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-white/60">Total Akun:</span>
@@ -965,7 +991,7 @@ export default function AdminPage() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-white/60">Sudah Diproses:</span>
-                <span className="text-blue-400 font-bold">{tikTokBatchSession.processed.size} akun</span>
+                <span className="text-emerald-400 font-bold">{tikTokBatchSession.processed.size} akun</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-white/60">Total Akun:</span>
@@ -1014,7 +1040,7 @@ export default function AdminPage() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-white/60">Sudah Diproses:</span>
-                <span className="text-blue-400 font-bold">{youTubeBatchSession.processed.size} channel</span>
+                <span className="text-emerald-400 font-bold">{youTubeBatchSession.processed.size} channel</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-white/60">Total Channel:</span>
@@ -1074,7 +1100,7 @@ export default function AdminPage() {
           </div>
         </div>
         <div className="mt-4 flex justify-end">
-          <button onClick={savePrizes} disabled={!activeCampaignId || savingPrizes} className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white disabled:opacity-50">
+          <button onClick={savePrizes} disabled={!activeCampaignId || savingPrizes} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white disabled:opacity-50">
             {savingPrizes ? 'Menyimpan…' : 'Simpan Hadiah'}
           </button>
         </div>
@@ -1127,7 +1153,7 @@ export default function AdminPage() {
                           }}
                         />
                       ) : (
-                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-blue-500 to-sky-500 flex items-center justify-center border border-white/20 text-white/80 text-xs flex-shrink-0">—</div>
+                        <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center border border-white/20 text-white/80 text-xs flex-shrink-0">—</div>
                       )}
                       <span className="truncate max-w-[100px] sm:max-w-none">{user.full_name}</span>
                     </div>
@@ -1148,7 +1174,7 @@ export default function AdminPage() {
                       return (
                         <div className="flex items-center gap-2 cursor-pointer group" onClick={() => setDelUser(user)} title="Klik untuk detail">
                           <div className="flex h-5 rounded-full overflow-hidden border border-white/10 group-hover:border-white/30 transition-all" style={{ width: w }}>
-                            {ttW > 0 && <div style={{ width: ttW, backgroundColor: '#38bdf8' }} />}
+                            {ttW > 0 && <div style={{ width: ttW, backgroundColor: '#34d399' }} />}
                             {igW > 0 && <div style={{ width: igW, backgroundColor: '#f43f5e' }} />}
                             {ytW > 0 && <div style={{ width: ytW, backgroundColor: '#ef4444' }} />}
                           </div>
@@ -1171,7 +1197,7 @@ export default function AdminPage() {
                     </span>
                   </td>
                   <td className="px-2 sm:px-4 md:px-6 py-2 sm:py-4 whitespace-nowrap text-sm font-medium">
-                    <button onClick={() => openModalForEdit(user)} className="text-blue-300 hover:text-blue-200 mr-2 sm:mr-4">
+                    <button onClick={() => openModalForEdit(user)} className="text-emerald-300 hover:text-emerald-200 mr-2 sm:mr-4">
                       <FaEdit />
                     </button>
                     <button onClick={() => handleDelete(user.id)} className="text-red-300 hover:text-red-200">
@@ -1183,6 +1209,97 @@ export default function AdminPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Campaign Participants */}
+      <div className="glass rounded-2xl p-4 sm:p-6 mt-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-lg font-semibold text-white/90">Username Terdaftar</h2>
+            {cpCampaignName && <p className="text-xs text-white/40 mt-0.5">Campaign: {cpCampaignName}</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={cpSearch}
+              onChange={(e) => setCpSearch(e.target.value)}
+              placeholder="Cari username..."
+              className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-white placeholder:text-white/30 text-sm w-40"
+            />
+            <div className="flex rounded-lg border border-white/10 overflow-hidden">
+              {(['all', 'tiktok', 'instagram', 'youtube'] as const).map((p) => (
+                <button
+                  key={p}
+                  onClick={() => setCpFilter(p)}
+                  className={`px-2.5 py-1.5 text-xs font-medium transition ${
+                    cpFilter === p ? 'bg-emerald-600/30 text-emerald-300' : 'bg-white/5 text-white/50 hover:text-white/80'
+                  }`}
+                >
+                  {p === 'all' ? 'Semua' : p === 'tiktok' ? 'TT' : p === 'instagram' ? 'IG' : 'YT'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {cpLoading ? (
+          <div className="text-center py-8 text-white/40 text-sm">Memuat...</div>
+        ) : (() => {
+          const filtered = cpList
+            .filter(p => cpFilter === 'all' || p.platform === cpFilter)
+            .filter(p => !cpSearch || p.username.toLowerCase().includes(cpSearch.toLowerCase()));
+
+          const platformBadge = (platform: string) => {
+            const styles: Record<string, string> = {
+              tiktok: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+              instagram: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+              youtube: 'bg-red-500/15 text-red-400 border-red-500/30',
+            };
+            return styles[platform] || 'bg-white/10 text-white/60 border-white/20';
+          };
+
+          // Group by username to show unique entries with platform badges
+          const grouped = new Map<string, { platforms: string[]; created_at: string }>();
+          for (const p of filtered) {
+            const existing = grouped.get(p.username);
+            if (existing) {
+              if (!existing.platforms.includes(p.platform)) existing.platforms.push(p.platform);
+            } else {
+              grouped.set(p.username, { platforms: [p.platform], created_at: p.created_at });
+            }
+          }
+
+          if (grouped.size === 0) {
+            return <div className="text-center py-8 text-white/40 text-sm">Belum ada username terdaftar</div>;
+          }
+
+          return (
+            <>
+              <div className="text-xs text-white/30 mb-3">{grouped.size} username ({filtered.length} total entries)</div>
+              <div className="flex flex-wrap gap-2">
+                {Array.from(grouped.entries()).map(([username, data]) => (
+                  <div key={username} className="group inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/8 px-2.5 py-1.5 transition">
+                    {data.platforms.map(pl => (
+                      <span key={pl} className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${platformBadge(pl)}`}>
+                        {pl === 'tiktok' ? 'TT' : pl === 'instagram' ? 'IG' : 'YT'}
+                      </span>
+                    ))}
+                    <span className="text-sm text-white/80">{username}</span>
+                    <button
+                      onClick={() => {
+                        for (const pl of data.platforms) removeCampaignParticipant(pl, username);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 ml-0.5 text-white/30 hover:text-red-400 transition"
+                      title="Hapus dari campaign"
+                    >
+                      <FaTimes size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          );
+        })()}
       </div>
 
       {/* Deliverables Detail Popup */}
@@ -1209,7 +1326,7 @@ export default function AdminPage() {
                       labels: ['TikTok', 'Instagram', 'YouTube'],
                       datasets: [{
                         data: [tt, ig, yt],
-                        backgroundColor: ['#38bdf8', '#f43f5e', '#ef4444'],
+                        backgroundColor: ['#34d399', '#f43f5e', '#ef4444'],
                         borderRadius: 6,
                         barThickness: 40,
                       }],
@@ -1229,7 +1346,7 @@ export default function AdminPage() {
                 <p className="text-center text-white/40 text-sm py-8">Tidak ada data di rentang ini.</p>
               )}
               <div className="flex justify-around mt-4 text-center">
-                <div><div className="text-[#38bdf8] font-bold text-xl">{tt}</div><div className="text-white/50 text-xs">TikTok</div></div>
+                <div><div className="text-[#34d399] font-bold text-xl">{tt}</div><div className="text-white/50 text-xs">TikTok</div></div>
                 <div><div className="text-[#f43f5e] font-bold text-xl">{ig}</div><div className="text-white/50 text-xs">Instagram</div></div>
                 <div><div className="text-[#ef4444] font-bold text-xl">{yt}</div><div className="text-white/50 text-xs">YouTube</div></div>
               </div>
@@ -1258,11 +1375,93 @@ export default function AdminPage() {
         </div>
       )}
 
+      {/* Quick Add Username Modal */}
+      {showQuickAdd && (
+        <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4" onClick={() => { setShowQuickAdd(false); setQuickResults([]); }}>
+          <div className="glass border border-white/10 p-6 sm:p-8 rounded-2xl w-full max-w-md glow-border" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-xl font-semibold bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">Add Username</h2>
+              <button type="button" onClick={() => { setShowQuickAdd(false); setQuickResults([]); }} className="text-white/60 hover:text-white">
+                <FaTimes size={20} />
+              </button>
+            </div>
+            <p className="text-sm text-white/50 mb-4">Tambahkan username langsung ke semua campaign tanpa perlu buat akun karyawan dulu.</p>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-white/80 mb-1">Platform</label>
+              <div className="flex gap-2">
+                {(['tiktok', 'instagram', 'youtube'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setQuickPlatform(p)}
+                    className={`px-4 py-2 rounded-xl text-sm font-medium transition ${
+                      quickPlatform === p
+                        ? 'bg-emerald-600 text-white border border-emerald-400/50'
+                        : 'bg-white/5 text-white/60 border border-white/10 hover:text-white hover:bg-white/10'
+                    }`}
+                  >
+                    {p === 'tiktok' ? 'TikTok' : p === 'instagram' ? 'Instagram' : 'YouTube'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-white/80 mb-1">
+                {quickPlatform === 'youtube' ? 'Channel ID / Username' : 'Username'}
+              </label>
+              <input
+                type="text"
+                value={quickUsername}
+                onChange={(e) => setQuickUsername(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleQuickAdd(); } }}
+                placeholder={quickPlatform === 'youtube' ? '@username atau UCxxxxxx' : '@username'}
+                className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-emerald-500/50"
+              />
+              <div className="text-xs text-white/40 mt-1">Tanpa @ juga bisa, otomatis dinormalisasi.</div>
+            </div>
+
+            {quickPlatform === 'tiktok' && groupsList.length > 0 && (
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-white/80 mb-1">Tambah ke Group <span className="text-white/40">(opsional)</span></label>
+                <select
+                  value={quickGroupId}
+                  onChange={(e) => setQuickGroupId(e.target.value)}
+                  className="w-full px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 appearance-none"
+                >
+                  <option value="" className="bg-gray-900">Tidak ada (campaign saja)</option>
+                  {groupsList.map(g => (
+                    <option key={g.id} value={g.id} className="bg-gray-900">{g.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {quickResults.length > 0 && (
+              <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30">
+                {quickResults.map((r, i) => (
+                  <p key={i} className={`text-sm ${r.startsWith('Error') ? 'text-red-300' : 'text-emerald-300'}`}>{r}</p>
+                ))}
+              </div>
+            )}
+
+            <button
+              onClick={handleQuickAdd}
+              disabled={quickLoading || !quickUsername.trim()}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 bg-gradient-to-r from-violet-600 to-purple-500 text-white disabled:opacity-50 transition shadow-lg shadow-violet-600/20"
+            >
+              {quickLoading ? 'Menambahkan...' : 'Tambahkan Username'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {showModal && (
         <div className="fixed inset-0 bg-black/60 flex justify-center items-center z-50 p-4" onClick={closeModal}>
           <div className="glass border border-white/10 p-4 sm:p-6 md:p-8 rounded-2xl w-full max-w-2xl glow-border max-h-[90vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
             <div className="flex justify-between items-center mb-4 sm:mb-6">
-              <h2 className="text-lg sm:text-xl md:text-2xl font-semibold bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">{isEditing ? 'Edit Karyawan' : 'Tambah Karyawan Baru'}</h2>
+              <h2 className="text-lg sm:text-xl md:text-2xl font-semibold bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">{isEditing ? 'Edit Karyawan' : 'Add Karyawan Baru'}</h2>
               <button type="button" onClick={closeModal} className="text-white/60 hover:text-white">
                 <FaTimes size={20} />
               </button>
@@ -1278,14 +1477,14 @@ export default function AdminPage() {
                       { (currentUser as any)?.profile_picture_url ? (
                         <img src={(currentUser as any).profile_picture_url as any} alt="Avatar" className="w-16 h-16 rounded-full object-cover border border-white/20" />
                       ) : (
-                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-500 to-sky-500 flex items-center justify-center border border-white/20">
+                        <div className="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center border border-white/20">
                           <FiUser className="text-white" />
                         </div>
                       ) }
                       <button
                         type="button"
                         onClick={() => avatarInputRef.current?.click()}
-                        className="absolute -bottom-2 -right-2 p-2 rounded-full bg-blue-600 text-white border-2 border-gray-900 hover:bg-blue-700 disabled:opacity-50"
+                        className="absolute -bottom-2 -right-2 p-2 rounded-full bg-emerald-600 text-white border-2 border-gray-900 hover:bg-emerald-700 disabled:opacity-50"
                         disabled={uploadingAvatar}
                         title="Upload foto profil"
                       >
@@ -1439,7 +1638,7 @@ export default function AdminPage() {
               </div>
               <div className="mt-4 sm:mt-8 flex justify-end gap-3">
                 <button type="button" onClick={closeModal} className="px-4 py-2 rounded-xl border border-white/10 text-white/80 hover:bg-white/5">Batal</button>
-                <button type="submit" className="inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-lg shadow-blue-600/20">{isEditing ? 'Simpan Perubahan' : 'Buat Karyawan'}</button>
+                <button type="submit" className="inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/20">{isEditing ? 'Simpan Perubahan' : 'Buat Karyawan'}</button>
               </div>
             </form>
           </div>

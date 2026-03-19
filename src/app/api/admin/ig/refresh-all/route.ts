@@ -159,17 +159,19 @@ async function refreshHandler(req: Request) {
     .order('instagram_username', { ascending: true }) // Alphabetical order for consistency
     .limit(limit);
   
-  // Additional sources (campaign participants, employee participants)
-  const [campParticipants, empParticipants] = await Promise.all([
+  // Additional sources (campaign participants, employee participants, analytics tracked)
+  const [campParticipants, empParticipants, analyticsTracked] = await Promise.all([
     supa.from('campaign_instagram_participants').select('instagram_username').not('instagram_username','is',null),
-    supa.from('employee_instagram_participants').select('instagram_username').not('instagram_username','is',null)
+    supa.from('employee_instagram_participants').select('instagram_username').not('instagram_username','is',null),
+    supa.from('analytics_tracked_accounts').select('username').eq('platform','instagram'),
   ]);
 
-  // Get unique usernames (PRIMARY SOURCE: user_instagram_usernames table)
+  // Get unique usernames from ALL sources
   const allUsernames = Array.from(new Set([
     ...((userMap||[]).map((r: any) => String(r.instagram_username || '').trim().replace(/^@/, '').toLowerCase())),
     ...((campParticipants.data||[]).map((r: any) => String(r.instagram_username || '').trim().replace(/^@/, '').toLowerCase())),
     ...((empParticipants.data||[]).map((r: any) => String(r.instagram_username || '').trim().replace(/^@/, '').toLowerCase())),
+    ...((analyticsTracked.data||[]).map((r: any) => String(r.username || '').trim().replace(/^@/, '').toLowerCase())),
   ].filter(Boolean))).sort(); // Explicitly sort to ensure consistent order across paginated requests
   
   console.log(`[Instagram Refresh] Found ${allUsernames.length} unique Instagram usernames across all sources`);

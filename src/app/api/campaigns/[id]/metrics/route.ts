@@ -88,39 +88,10 @@ export async function GET(req: Request, context: any) {
       });
     if (sErr) throw sErr;
 
-    // Top totals: prefer snapshot totals stored on campaign_participants; fallback to RPC if empty
-    const { data: snapTotals, error: snapErr } = await supabaseAdmin
-      .from('campaign_participants')
-      .select('tiktok_username, views, likes, comments, shares, saves, posts_total')
-      .eq('campaign_id', id);
+    // Aggregate totals from posts tables (campaign_participants has no metrics columns)
     let participants: any[] = [];
-    if (snapErr) console.warn('snapshot totals error', snapErr.message);
-    const hasSnapshots = (snapTotals || []).some(r => r && (r.views || r.likes || r.comments || r.shares || r.saves));
     let totals = { views: 0, likes: 0, comments: 0, shares: 0, saves: 0 } as any;
-    const overrideRange = !!(searchParams.get('start') || searchParams.get('end'));
-    if (hasSnapshots && !overrideRange) {
-      for (const r of snapTotals || []) {
-        totals.views += Number(r.views) || 0;
-        totals.likes += Number(r.likes) || 0;
-        totals.comments += Number(r.comments) || 0;
-        totals.shares += Number(r.shares) || 0;
-        totals.saves += Number(r.saves) || 0;
-      }
-      // Build participant list from snapshots as well
-      const { data: snapParts } = await supabaseAdmin
-        .from('campaign_participants')
-        .select('tiktok_username, views, likes, comments, shares, saves, posts_total')
-        .eq('campaign_id', id);
-      participants = (snapParts || []).map(r => ({
-        username: r.tiktok_username,
-        views: Number(r.views) || 0,
-        likes: Number(r.likes) || 0,
-        comments: Number(r.comments) || 0,
-        shares: Number(r.shares) || 0,
-        saves: Number(r.saves) || 0,
-        posts: Number(r.posts_total) || 0,
-      }));
-    } else {
+    {
       const { data: partRows, error: prErr } = await supabaseAdmin
         .rpc('campaign_participant_totals_v2', {
           campaign: id,

@@ -165,10 +165,10 @@ export default function AccountPage() {
     <div className="min-h-screen p-4 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center gap-3 mb-6">
-          <div className="p-2 rounded-xl bg-blue-500/15 border border-blue-400/20 text-blue-300">
+          <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-400/20 text-emerald-300">
             <FiUser size={18} />
           </div>
-          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-blue-600 to-sky-500 dark:from-white dark:to-white/70 bg-clip-text text-transparent">Profil Saya</h1>
+          <h1 className="text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-white dark:to-white/70 bg-clip-text text-transparent">Profil Saya</h1>
         </div>
 
         {/* Profile Picture & Basic Info */}
@@ -188,7 +188,7 @@ export default function AccountPage() {
                       className="w-32 h-32 rounded-full object-cover border-2 border-white/20"
                     />
                   ) : (
-                    <div className="w-32 h-32 rounded-full bg-gradient-to-br from-blue-500 to-sky-500 flex items-center justify-center border-2 border-white/20">
+                    <div className="w-32 h-32 rounded-full bg-gradient-to-br from-emerald-500 to-teal-500 flex items-center justify-center border-2 border-white/20">
                       <FiUser size={48} className="text-white" />
                     </div>
                   )}
@@ -196,7 +196,7 @@ export default function AccountPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploading}
-                    className="absolute bottom-0 right-0 p-2 rounded-full bg-blue-600 text-white hover:bg-blue-700 border-2 border-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="absolute bottom-0 right-0 p-2 rounded-full bg-emerald-600 text-white hover:bg-emerald-700 border-2 border-gray-900 disabled:opacity-50 disabled:cursor-not-allowed"
                     title="Upload foto profil"
                   >
                     {uploading ? (
@@ -235,7 +235,7 @@ export default function AccountPage() {
                         <button
                           onClick={saveName}
                           disabled={savingName || !newFullName.trim()}
-                          className="px-3 py-2 rounded-lg bg-blue-600 text-white disabled:opacity-60"
+                          className="px-3 py-2 rounded-lg bg-emerald-600 text-white disabled:opacity-60"
                         >{savingName? 'Menyimpan…':'Simpan'}</button>
                         <button onClick={()=>{ setEditingName(false); setNewFullName(fullName||''); }} className="px-3 py-2 rounded-lg bg-white/10 text-white">Batal</button>
                       </div>
@@ -301,13 +301,13 @@ export default function AccountPage() {
         {metrics && (
           <div className="glass rounded-2xl border border-white/10 mb-6 overflow-hidden">
             <div className="px-5 py-4 border-b border-white/10 flex items-center gap-2">
-              <FiTrendingUp className="text-blue-400" />
+              <FiTrendingUp className="text-emerald-400" />
               <h2 className="text-white font-medium">Total Performa</h2>
             </div>
             <div className="p-5">
               {/* Combined Totals */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                <div className="p-4 rounded-xl bg-gradient-to-br from-blue-500/10 to-sky-500/10 border border-blue-400/20">
+                <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-500/10 to-teal-500/10 border border-emerald-400/20">
                   <div className="text-xs text-white/60 mb-1">Total Views</div>
                   <div className="text-2xl font-bold text-white">{formatNumber(metrics.total_views)}</div>
                 </div>
@@ -453,7 +453,7 @@ export default function AccountPage() {
               </div>
             </div>
             <div className="pt-2 flex justify-end">
-              <button type="submit" disabled={loading || !nextPwd || !confirm} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white disabled:opacity-60">
+              <button type="submit" disabled={loading || !nextPwd || !confirm} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white disabled:opacity-60">
                 {loading && <span className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />}<span>Ubah Password</span>
               </button>
             </div>

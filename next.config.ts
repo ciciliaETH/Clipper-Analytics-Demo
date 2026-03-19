@@ -14,13 +14,7 @@ const nextConfig: NextConfig = {
     forceSwcTransforms: false,
   },
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'tradewithsuli.com',
-        pathname: '/wp-content/uploads/**',
-      },
-    ],
+    remotePatterns: [],
   },
 };
 

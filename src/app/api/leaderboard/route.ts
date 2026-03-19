@@ -815,45 +815,10 @@ export async function GET(req: Request) {
       });
     }
 
-    // Prefer snapshot from campaign_participants unless mode forces DB aggregation
-    const { data: rows, error } = await supabaseAdmin
-      .from('campaign_participants')
-      .select('tiktok_username, views, likes, comments, shares, saves, posts_total')
-      .eq('campaign_id', campaignId)
-      .limit(top ? top * 5 : 10000); // fetch more then sort in code
-    if (error) throw error;
+    // Always aggregate from posts tables (campaign_participants only has usernames, no metrics)
+    let list: { username: string; views: number; likes: number; comments: number; shares: number; saves: number; posts: number; total: number }[] = [];
 
-    let list = (rows || []).map(r => ({
-      username: r.tiktok_username,
-      views: Number(r.views) || 0,
-      likes: Number(r.likes) || 0,
-      comments: Number(r.comments) || 0,
-      shares: Number(r.shares) || 0,
-      saves: Number(r.saves) || 0,
-      posts: Number(r.posts_total) || 0,
-    })).map(x => ({ ...x, total: x.views + x.likes + x.comments + x.shares + x.saves }));
-
-    // Merge Instagram snapshot from campaign_instagram_participants (treat as separate entries)
-    try {
-      const { data: igRows } = await supabaseAdmin
-        .from('campaign_instagram_participants')
-        .select('instagram_username, views, likes, comments, posts_total')
-        .eq('campaign_id', campaignId);
-      const igList = (igRows || []).map((r:any) => ({
-        username: String(r.instagram_username),
-        views: Number(r.views)||0,
-        likes: Number(r.likes)||0,
-        comments: Number(r.comments)||0,
-        shares: 0,
-        saves: 0,
-        posts: Number(r.posts_total)||0,
-      })).map(x => ({ ...x, total: x.views + x.likes + x.comments }));
-      list = list.concat(igList);
-    } catch {}
-
-    // Prefer DB aggregation if forced or snapshot list looks empty/zero
-    const allZero = list.length > 0 && list.every(x => (x.total || 0) === 0);
-    if (forceDb || allZero) {
+    {
       try {
         const { data: parts } = await supabaseAdmin
           .from('campaign_participants')
@@ -920,8 +885,8 @@ export async function GET(req: Request) {
             }
           } catch {}
         }
-      } catch (e) {
-        console.warn('[leaderboard] fallback aggregate failed:', (e as any)?.message || e);
+      } catch (e: any) {
+        console.warn('[leaderboard] aggregate failed:', e?.message || e);
       }
     }
 

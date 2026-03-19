@@ -158,8 +158,8 @@ export default function AnalyticsPage() {
         const lineOpts = { pointRadius:0, pointHoverRadius:6, spanGaps:false as const, tension:0.35 as const, cubicInterpolationMode:'monotone' as const };
         // Ikuti dashboard, tetapi hanya aktifkan fill jika titik non-zero memadai agar tidak melebar
         const useFill = nonZeroCount >= 3;
-        if (showTotal) datasets.push({ label:'Total', data: totalVals, borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.2)', fill: useFill, ...lineOpts });
-        if (showTikTok) datasets.push({ label:'TikTok', data: ttVals, borderColor:'#38bdf8', backgroundColor:'rgba(56,189,248,0.15)', fill:false, ...lineOpts });
+        if (showTotal) datasets.push({ label:'Total', data: totalVals, borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.2)', fill: useFill, ...lineOpts });
+        if (showTikTok) datasets.push({ label:'TikTok', data: ttVals, borderColor:'#34d399', backgroundColor:'rgba(52,211,153,0.15)', fill:false, ...lineOpts });
         if (showInstagram) datasets.push({ label:'Instagram', data: igVals, borderColor:'#f43f5e', backgroundColor:'rgba(244,63,94,0.15)', fill:false, ...lineOpts });
         return { labels, datasets };
       }
@@ -194,8 +194,8 @@ export default function AnalyticsPage() {
       const lineOpts = { pointRadius:0, pointHoverRadius:6, spanGaps:false as const, tension:0.35 as const, cubicInterpolationMode:'monotone' as const };
       const nonZeroCount2 = valsTotal.filter((v:number)=> Number(v)||0).filter((v:number)=> v>0).length;
       const useFill2 = nonZeroCount2 >= 3;
-      if (showTotal) datasets.push({ label:'Total', data: valsTotal, borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.2)', fill: useFill2, ...lineOpts });
-      if (showTikTok) datasets.push({ label:'TikTok', data: valsTT, borderColor:'#38bdf8', backgroundColor:'rgba(56,189,248,0.15)', fill:false, ...lineOpts });
+      if (showTotal) datasets.push({ label:'Total', data: valsTotal, borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.2)', fill: useFill2, ...lineOpts });
+      if (showTikTok) datasets.push({ label:'TikTok', data: valsTT, borderColor:'#34d399', backgroundColor:'rgba(52,211,153,0.15)', fill:false, ...lineOpts });
       if (showInstagram) datasets.push({ label:'Instagram', data: valsIG, borderColor:'#f43f5e', backgroundColor:'rgba(244,63,94,0.15)', fill:false, ...lineOpts });
       return { labels, datasets };
     }, [data, metric, showTotal, showTikTok, showInstagram]);
@@ -238,7 +238,7 @@ export default function AnalyticsPage() {
   return (
     <div className="min-h-screen p-4 md:p-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-blue-600 to-sky-500 dark:from-white dark:to-white/70 bg-clip-text text-transparent">Analytics</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-white dark:to-white/70 bg-clip-text text-transparent">Analytics</h1>
       </div>
 
       {/* Accounts manager */}
@@ -260,7 +260,7 @@ export default function AnalyticsPage() {
           <input value={label} onChange={e=> setLabel(e.target.value)} placeholder="Nama tampil" className="w-full bg-white/5 border border-white/10 text-white px-3 py-2 rounded" />
         </div>
         <div className="md:col-span-3">
-          <button onClick={addAccount} className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white">Tambah Akun</button>
+          <button onClick={addAccount} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white">Tambah Akun</button>
         </div>
         </div>
         <h2 className="text-sm font-medium text-white/70 mt-4 mb-2">Daftar Akun</h2>

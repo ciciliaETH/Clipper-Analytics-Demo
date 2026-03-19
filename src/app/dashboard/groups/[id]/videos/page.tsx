@@ -111,7 +111,7 @@ export default function CampaignVideosPage() {
             {(data.campaign?.required_hashtags || []).length > 0 && (
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {(data.campaign?.required_hashtags || []).map((ht: string, i: number) => (
-                  <span key={i} className="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-300 text-xs border border-blue-500/20 font-medium">
+                  <span key={i} className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-xs border border-emerald-500/20 font-medium">
                     {ht.startsWith('#') ? ht : `#${ht}`}
                   </span>
                 ))}
@@ -132,8 +132,8 @@ export default function CampaignVideosPage() {
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 mb-4">
         <div className="glass rounded-xl border border-white/10 p-3 sm:p-4 flex items-center gap-2 sm:gap-3">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-blue-500/15 flex items-center justify-center flex-shrink-0">
-            <Video className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400" />
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-emerald-500/15 flex items-center justify-center flex-shrink-0">
+            <Video className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
           </div>
           <div className="min-w-0">
             <div className="text-base sm:text-lg font-bold text-white leading-tight truncate">{fmt(data.count)}</div>
@@ -293,7 +293,7 @@ export default function CampaignVideosPage() {
 
             {/* Caption */}
             <div className="px-4 pb-3">
-              <div className="text-white/80 text-sm leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-blue-300 transition-colors">
+              <div className="text-white/80 text-sm leading-snug line-clamp-2 min-h-[2.5rem] group-hover:text-emerald-300 transition-colors">
                 {v.title || v.caption || '(No description)'}
               </div>
             </div>

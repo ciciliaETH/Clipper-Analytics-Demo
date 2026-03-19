@@ -13,8 +13,8 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Clipper - Trade With Suli",
-  description: "Clipper Analytics Dashboard",
+  title: "Clipper - Analytics Dashboard",
+  description: "Social Media Analytics Dashboard",
 };
 
 export const viewport: Viewport = {
@@ -35,7 +35,7 @@ export default function RootLayout({
       <body className={`${display.variable} ${mono.variable} antialiased min-h-screen bg-aurora`}
       >
         {/* Gradient top glow */}
-        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-40 bg-gradient-to-b from-blue-600/30 to-transparent blur-2xl"></div>
+        <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-40 bg-gradient-to-b from-emerald-600/30 to-transparent blur-2xl"></div>
         {/* Parallax aurora layers */}
         <div aria-hidden className="aurora-layer aurora-blue parallax-slow -top-24 -left-10 h-72 w-72" />
         <div aria-hidden className="aurora-layer aurora-sky parallax-med top-20 right-10 h-64 w-64" />

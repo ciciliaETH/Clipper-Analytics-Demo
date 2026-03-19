@@ -165,24 +165,22 @@ export async function GET(req: Request, context: any) {
               // Derive post_date from timestamp or string — skip if no valid date
               const pDate = formatPostDate(v.taken_at_timestamp || v.published_at);
               if (!pDate) continue; // skip videos without a valid publish date
-              // Only upsert when we can map to a user
-              if (mappedUserId) {
-                const row: any = {
-                  id: mappedUserId, // user_id
-                  channel_id: mappedChannelId || channelParam, // canonical channel id when known
-                  video_id: videoId,
-                  shortcode: videoId,
-                  post_date: pDate,
-                  views: Number(v.views || 0),
-                  likes: Number(v.likes || 0),
-                  comments: Number(v.comments || 0),
-                  updated_at: new Date().toISOString()
-                };
-                // Only include title if non-empty, so we don't overwrite existing title with empty string
-                const vTitle = String(v.title || '');
-                if (vTitle) row.title = vTitle;
-                upserts.push(row);
-              }
+              // Use mappedUserId if available, otherwise use channelParam as fallback id
+              const rowId = mappedUserId || channelParam;
+              const row: any = {
+                id: rowId,
+                channel_id: mappedChannelId || channelParam,
+                video_id: videoId,
+                shortcode: videoId,
+                post_date: pDate,
+                views: Number(v.views || 0),
+                likes: Number(v.likes || 0),
+                comments: Number(v.comments || 0),
+                updated_at: new Date().toISOString()
+              };
+              const vTitle = String(v.title || '');
+              if (vTitle) row.title = vTitle;
+              upserts.push(row);
             }
             
             if (upserts.length > 0) {

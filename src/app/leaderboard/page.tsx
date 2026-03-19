@@ -310,7 +310,7 @@ export default function LeaderboardPage() {
                     <Link
                       href={`/leaderboard/employee/${encodeURIComponent(selectedName)}`}
                       target="_blank"
-                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 hover:bg-blue-500/30 hover:text-blue-200 transition-colors text-sm"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/30 hover:text-emerald-200 transition-colors text-sm"
                     >
                       <FaExternalLinkAlt className="w-3 h-3" />
                       Lihat Detail Video

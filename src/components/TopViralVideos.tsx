@@ -182,7 +182,7 @@ export default function TopViralVideos({
 
               {/* User info */}
               <div className="mb-3">
-                <div className="font-semibold text-white group-hover:text-blue-300 transition-colors text-sm">
+                <div className="font-semibold text-white group-hover:text-emerald-300 transition-colors text-sm">
                   {video.owner_name || video.username}
                 </div>
                 <div className="text-xs text-white/50">@{video.username}</div>
@@ -220,7 +220,7 @@ export default function TopViralVideos({
               {/* Engagement footer */}
               <div className="mt-2 pt-2 border-t border-white/5 flex items-center justify-between">
                 <span className="text-[10px] text-white/30">{video.snapshots_count} snapshot{video.snapshots_count > 1 ? 's' : ''}</span>
-                <span className="text-xs font-semibold text-blue-400">{formatNumber(video.metrics.total_engagement)} eng.</span>
+                <span className="text-xs font-semibold text-emerald-400">{formatNumber(video.metrics.total_engagement)} eng.</span>
               </div>
             </div>
           </a>

@@ -40,7 +40,8 @@ async function fetchTikTokData(
 ): Promise<FetchResult> {
   const start = Date.now();
   try {
-    const url = `${baseUrl}/api/fetch-metrics/${encodeURIComponent(username)}?start=${encodeURIComponent(startDate)}&end=${encodeURIComponent(endDate)}`;
+    const timeBudget = Math.max(5000, Math.floor(timeout * 0.8)); // Give fetch-metrics 80% of our timeout
+    const url = `${baseUrl}/api/fetch-metrics/${encodeURIComponent(username)}?start=${encodeURIComponent(startDate)}&end=${encodeURIComponent(endDate)}&time_budget_ms=${timeBudget}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     
@@ -115,7 +116,7 @@ async function refreshHandler(req: Request) {
     const accountsPerBatch = 1; // Process 1 account per batch (FIT within 60s Vercel limit!)
     const autoContinue = body?.auto_continue === true; // default FALSE - manual batch to prevent timeout
     const offset = Math.max(0, Number(body?.offset || 0)); // Track which batch we're on
-    const fetchTimeout = 20000; // 20s timeout (max 2 attempts = 20s + 5s + 20s = 45s < 60s Vercel limit)
+    const fetchTimeout = 30000; // 30s timeout per attempt (1 account per batch, fits within 60s Vercel limit)
     
     // Get base URL for fetch-metrics endpoint
     const protocol = req.headers.get('x-forwarded-proto') || 'http';
@@ -144,6 +145,12 @@ async function refreshHandler(req: Request) {
         .eq('username', username)
         .maybeSingle();
       const count = Number(exist?.retry_count || 0);
+      // Max 3 retries - after that, remove from queue (stop wasting time)
+      if (count >= 3) {
+        console.log(`[TikTok Refresh] ❌ ${username} failed ${count} times, removing from retry queue`);
+        await removeRetry(username);
+        return;
+      }
       const minutes = Math.min(360, Math.max(2, 2 * Math.pow(2, Math.min(count, 5))));
       const nextAt = new Date(Date.now() + minutes * 60 * 1000).toISOString();
       await supa.from('refresh_retry_queue').upsert({
@@ -174,20 +181,29 @@ async function refreshHandler(req: Request) {
       }, { status: 500 });
     }
     
-    // Additional sources (campaign participants, employee assignments, user profiles)
-    const [campParticipants, empAssign, userProfiles] = await Promise.all([
+    // Additional sources (campaign participants, employee assignments, user profiles, group participants)
+    const [campParticipants, empAssign, userProfiles, groupParticipants] = await Promise.all([
       supa.from('campaign_participants').select('tiktok_username, campaign_id').not('tiktok_username','is',null),
       supa.from('employee_participants').select('tiktok_username').not('tiktok_username','is',null),
-      supa.from('users').select('tiktok_username').not('tiktok_username','is',null)
+      supa.from('users').select('tiktok_username').not('tiktok_username','is',null),
+      supa.from('group_participants').select('tiktok_username').not('tiktok_username','is',null),
     ]);
 
-    // Get unique usernames (PRIMARY SOURCE: user_tiktok_usernames table)
-    const allUsernames = Array.from(new Set([
+    // Get unique usernames from ALL sources
+    const allUsernamesRaw = Array.from(new Set([
       ...((userMap||[]).map((r:any)=> String(r.tiktok_username||'').trim().replace(/^@/,'').toLowerCase())),
       ...((campParticipants.data||[]).map((r: any) => String(r.tiktok_username||'').trim().replace(/^@/,'').toLowerCase())),
       ...((empAssign.data||[]).map((r:any)=> String(r.tiktok_username||'').trim().replace(/^@/,'').toLowerCase())),
       ...((userProfiles.data||[]).map((r:any)=> String(r.tiktok_username||'').trim().replace(/^@/,'').toLowerCase())),
+      ...((groupParticipants.data||[]).map((r:any)=> String(r.tiktok_username||'').trim().replace(/^@/,'').toLowerCase())),
     ].filter(Boolean)));
+
+    // Clear stale retry queue entries on fresh start (offset=0) so they don't block
+    if (offset === 0) {
+      await supa.from('refresh_retry_queue').delete().eq('platform', 'tiktok');
+      console.log('[TikTok Refresh] Cleared retry queue for fresh start');
+    }
+    const allUsernames = allUsernamesRaw;
     
     console.log(`[TikTok Refresh] Found ${allUsernames.length} unique TikTok usernames across all sources`);
 
@@ -222,7 +238,7 @@ async function refreshHandler(req: Request) {
   
   let totalSuccess = 0;
   let totalFailed = 0;
-  const maxRetries = 1; // Retry 1x only (fit within 60s Vercel timeout)
+  const maxRetries = 0; // No retry - 1 attempt only (30s timeout + overhead fits within 60s Vercel limit)
   const failedAccountsQueue: string[] = []; // Track failed accounts to retry in next batch
   
   // CRITICAL: ALWAYS process ONLY 1 batch per request to avoid timeout
@@ -237,20 +253,14 @@ async function refreshHandler(req: Request) {
     let batchUsernames = allUsernames.slice(batchStart, batchEnd);
     let processingRetry = false;
     
-    // Prefer persistent retry queue first
-    const dueRetry = await getDueRetry(accountsPerBatch);
-    if (dueRetry.length > 0) {
-      batchUsernames = dueRetry.slice(0, accountsPerBatch);
-      processingRetry = true;
-      console.log(`[TikTok Refresh] 🔁 Processing RETRY QUEUE first: ${batchUsernames.join(', ')}`);
-    }
-    
-    // CRITICAL: Prepend failed accounts from previous batch to RETRY them first
-    if (failedAccountsQueue.length > 0) {
-      const retryAccounts = [...failedAccountsQueue];
-      failedAccountsQueue.length = 0; // Clear queue
-      batchUsernames = [...retryAccounts, ...batchUsernames];
-      console.log(`[TikTok Refresh] 🔄 RETRY: Adding ${retryAccounts.length} failed accounts to batch ${batchNum + 1}: ${retryAccounts.join(', ')}`);
+    // Process retry queue AFTER normal usernames are done (don't let stuck retries block new accounts)
+    if (batchUsernames.length === 0) {
+      const dueRetry = await getDueRetry(accountsPerBatch);
+      if (dueRetry.length > 0) {
+        batchUsernames = dueRetry.slice(0, accountsPerBatch);
+        processingRetry = true;
+        console.log(`[TikTok Refresh] 🔁 Processing RETRY QUEUE (all normal done): ${batchUsernames.join(', ')}`);
+      }
     }
     
     const batchStartTime = Date.now();
@@ -264,10 +274,10 @@ async function refreshHandler(req: Request) {
       const username = batchUsernames[i];
       const campaignIds = usernameToCampaigns.get(username) || [];
       
-      // Use FULL YEAR date range to guarantee ALL historical data (365 days = 1 year)
-      // This ensures we capture videos from August that went viral in December
+      // Use 90-day window for refresh (fits within timeout, aggregator scans 1 window only)
+      // Historical data is already in DB from previous refreshes
       const endDate = new Date().toISOString().slice(0, 10);
-      const startDate = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const startDate = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       
       // Use first campaign_id for the fetch (doesn't matter which, we get same TikTok data)
       const campaignId = campaignIds[0] || 'default';
@@ -292,10 +302,16 @@ async function refreshHandler(req: Request) {
           continue;
         }
         
-        // If server error or timeout, retry with short delay
-        if ((result.status >= 500 || result.status === 408) && attempt < maxRetries) {
+        // If timeout, don't retry - just enqueue for later to avoid exceeding 60s Vercel limit
+        if (result.status === 408) {
+          console.log(`[TikTok Refresh] Timeout on ${username}, skipping retry (will enqueue for later)`);
+          break;
+        }
+
+        // If server error, retry with short delay
+        if (result.status >= 500 && attempt < maxRetries) {
           console.log(`[TikTok Refresh] Error ${result.status} on ${username}, retrying ${attempt + 1}/${maxRetries}`);
-          await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds only (must fit in 60s total)
+          await new Promise(resolve => setTimeout(resolve, 3000)); // Wait 3 seconds only
           attempt++;
           continue;
         }
@@ -317,24 +333,15 @@ async function refreshHandler(req: Request) {
           console.warn(`[TikTok Refresh] WARNING: ${username} returned ZERO data (empty account or API issue)`);
         }
         
+        // Ensure username exists in campaign_participants (metrics are in tiktok_posts_daily)
         for (const cid of campaignIds) {
           const { error: upsertError } = await supa
             .from('campaign_participants')
             .upsert({
               campaign_id: cid,
               tiktok_username: username,
-              followers: Number(t.followers) || 0,
-              views: Number(t.views) || 0,
-              likes: Number(t.likes) || 0,
-              comments: Number(t.comments) || 0,
-              shares: Number(t.shares) || 0,
-              saves: Number(t.saves) || 0,
-              posts_total: Number(t.posts_total) || 0,
-              sec_uid: t.secUid || t.sec_uid || null,
-              metrics_json: result.data,
-              last_refreshed: new Date().toISOString(),
-            }, { onConflict: 'campaign_id,tiktok_username' });
-          
+            }, { onConflict: 'campaign_id,tiktok_username', ignoreDuplicates: true });
+
           if (upsertError) {
             console.error(`[TikTok Refresh] Failed to save ${username} in campaign ${cid}:`, upsertError);
           }

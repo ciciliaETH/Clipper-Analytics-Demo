@@ -375,7 +375,7 @@ export default function CampaignsPage() {
   };
 
   // stable color mapping per employee for chart legend/chips
-  const colorPalette = ['#ef4444','#22c55e','#eab308','#8b5cf6','#06b6d4','#f97316','#10b981','#f43f5e','#3b82f6','#14b8a6'];
+  const colorPalette = ['#ef4444','#22c55e','#eab308','#8b5cf6','#14b8a6','#f97316','#10b981','#f43f5e','#10b981','#14b8a6'];
   const employeeColor = useMemo(()=>{
     const map: Record<string,string> = {};
     (participants||[]).forEach((p:any, idx:number)=>{ map[p.id] = colorPalette[idx % colorPalette.length]; });
@@ -416,8 +416,8 @@ export default function CampaignsPage() {
     const dataYouTube = alignSeries(useSeries.youtube || []);
 
     const datasets: any[] = [
-      { label: 'Total', data: dataTotal, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.2)', fill: true, tension: 0.35, hidden: !showTotal },
-      { label: 'TikTok', data: dataTikTok, borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.15)', fill: false, tension: 0.35, hidden: !showTikTok },
+      { label: 'Total', data: dataTotal, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.2)', fill: true, tension: 0.35, hidden: !showTotal },
+      { label: 'TikTok', data: dataTikTok, borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.15)', fill: false, tension: 0.35, hidden: !showTikTok },
       { label: 'Instagram', data: dataInstagram, borderColor: '#e1306c', backgroundColor: 'rgba(225,48,108,0.15)', fill: false, tension: 0.35, hidden: !showInstagram },
       { label: 'YouTube', data: dataYouTube, borderColor: '#FF0000', backgroundColor: 'rgba(255,0,0,0.15)', fill: false, tension: 0.35, hidden: !showYouTube },
     ];
@@ -751,7 +751,7 @@ export default function CampaignsPage() {
   return (
     <div className="min-h-screen p-4 md:p-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-blue-600 to-sky-500 dark:from-white dark:to-white/70 bg-clip-text text-transparent">Group</h1>
+        <h1 className="text-2xl md:text-3xl font-semibold tracking-tight bg-gradient-to-r from-emerald-600 to-teal-500 dark:from-white dark:to-white/70 bg-clip-text text-transparent">Group</h1>
         <div className="flex items-center gap-2 flex-wrap">
         {isAdmin && selected && (
           <div className="flex items-center gap-2">
@@ -765,7 +765,7 @@ export default function CampaignsPage() {
           </div>
         )}
         {isAdmin && (
-          <button onClick={() => setShowModal(true)} className="inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-lg shadow-blue-600/20">
+          <button onClick={() => setShowModal(true)} className="inline-flex items-center gap-2 rounded-xl px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/20">
             <FaPlus />
             <span>Buat Group</span>
           </button>
@@ -784,12 +784,12 @@ export default function CampaignsPage() {
               const isScheduled = c.start_date > todayStr
               return (
                 <button key={c.id} onClick={() => setSelected(c)}
-                  className={`w-full text-left px-3 py-2 rounded-lg border ${selected?.id === c.id ? 'border-blue-500/40 bg-blue-500/10 text-white' : 'border-white/10 text-white/80 hover:bg-white/5'} ${isEnded ? 'opacity-80' : ''}`}>
+                  className={`w-full text-left px-3 py-2 rounded-lg border ${selected?.id === c.id ? 'border-emerald-500/40 bg-emerald-500/10 text-white' : 'border-white/10 text-white/80 hover:bg-white/5'} ${isEnded ? 'opacity-80' : ''}`}>
                   <div className="flex flex-col gap-0.5">
                     <div className="flex items-center gap-2">
                       <div className="text-sm font-medium">{c.name}</div>
                       {isEnded && <span className="px-2 py-0.5 rounded-full text-[10px] bg-gray-500/20 text-gray-200 border border-gray-400/30">Selesai</span>}
-                      {isScheduled && <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-500/20 text-blue-200 border border-blue-400/30">Terjadwal</span>}
+                      {isScheduled && <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">Terjadwal</span>}
                     </div>
                     {c.heads && c.heads.length > 0 && (
                       <div className="text-[10px] text-purple-300 flex items-center gap-1">
@@ -825,7 +825,7 @@ export default function CampaignsPage() {
                 <Link
                   href={`/dashboard/groups/${selected.id}/videos?start=${groupStart}&end=${groupEnd}`}
                   target="_blank"
-                  className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-xs sm:text-sm transition-colors border border-blue-500/30 self-start"
+                  className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs sm:text-sm transition-colors border border-emerald-500/30 self-start"
                 >
                   <FaExternalLinkAlt className="w-3 h-3" />
                   Lihat Semua Video
@@ -991,7 +991,7 @@ export default function CampaignsPage() {
                       const emp = (allUsers||[]).find((u:any) => String(u.id) === empId);
                       if (!emp) return null;
                       return (
-                        <span key={empId} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-blue-600 to-sky-500 text-white text-sm">
+                        <span key={empId} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-sm">
                           {emp.full_name || emp.username || emp.email}
                           <button
                             type="button"
@@ -1018,7 +1018,7 @@ export default function CampaignsPage() {
                       setEmpOpen(false);
                       setEmpQuery('');
                     }}
-                    className="ml-auto px-2 py-1 rounded-lg text-xs text-blue-300 hover:text-blue-200 hover:bg-white/5 border border-blue-500/30"
+                    className="ml-auto px-2 py-1 rounded-lg text-xs text-emerald-300 hover:text-emerald-200 hover:bg-white/5 border border-emerald-500/30"
                   >
                     Pilih Semua
                   </button>
@@ -1066,7 +1066,7 @@ export default function CampaignsPage() {
                                   setEmpQuery('');
                                 }, 100);
                               }} 
-                              className={`w-full text-left px-3 py-2 hover:bg-white/10 text-sm ${isSelected ? 'bg-blue-500/20' : ''} ${isAlreadyInGroup ? 'opacity-50 cursor-not-allowed' : ''}`}
+                              className={`w-full text-left px-3 py-2 hover:bg-white/10 text-sm ${isSelected ? 'bg-emerald-500/20' : ''} ${isAlreadyInGroup ? 'opacity-50 cursor-not-allowed' : ''}`}
                               disabled={isAlreadyInGroup}
                             >
                               <div className="flex items-center justify-between">
@@ -1074,7 +1074,7 @@ export default function CampaignsPage() {
                                   <div className="text-white/90">{u.full_name || u.username || u.email}</div>
                                   {(u.tiktok_username) && <div className="text-white/50 text-xs">@{u.tiktok_username}</div>}
                                 </div>
-                                {isSelected && <span className="text-blue-300">✓</span>}
+                                {isSelected && <span className="text-emerald-300">✓</span>}
                                 {isAlreadyInGroup && <span className="text-white/40 text-xs">(sudah di grup)</span>}
                               </div>
                             </button>
@@ -1086,7 +1086,7 @@ export default function CampaignsPage() {
                 </div>
                 
                 {selectedEmployeeIds.length > 0 ? (
-                  <div className="mt-3 text-xs text-blue-300">{selectedEmployeeIds.length} karyawan dipilih</div>
+                  <div className="mt-3 text-xs text-emerald-300">{selectedEmployeeIds.length} karyawan dipilih</div>
                 ) : (
                   <>
                     <div className="mt-3 text-xs text-white/60">Akun di Group ini: {assignedUsernames.length? assignedUsernames.map(u=>'@'+u).join(', ') : '-'}</div>
@@ -1162,7 +1162,7 @@ export default function CampaignsPage() {
                       }
                     }} 
                     disabled={selectedEmployeeIds.length === 0}
-                    className="px-3 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-sky-500 text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-2 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-500 text-white text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Simpan {selectedEmployeeIds.length > 0 ? `(${selectedEmployeeIds.length})` : ''}
                   </button>
@@ -1251,9 +1251,9 @@ export default function CampaignsPage() {
                 <label className="block text-sm text-white/80 mb-1">Hashtags (opsional)</label>
                 <div className="flex flex-wrap gap-2 mb-2">
                   {newHashtags.map((tag) => (
-                    <span key={tag} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-sm">
+                    <span key={tag} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm">
                       {tag}
-                      <button type="button" onClick={() => removeHashtag(tag, false)} className="hover:text-blue-100">×</button>
+                      <button type="button" onClick={() => removeHashtag(tag, false)} className="hover:text-emerald-100">×</button>
                     </span>
                   ))}
                 </div>
@@ -1262,7 +1262,7 @@ export default function CampaignsPage() {
                   onChange={(e) => setHashtagInput(e.target.value)}
                   onKeyDown={(e) => handleHashtagKeyDown(e, false)}
                   onBlur={() => { if (hashtagInput.trim()) { addHashtag(hashtagInput, false); setHashtagInput(''); } }}
-                  placeholder="Ketik hashtag (tanpa #) lalu Enter. Contoh: SULMO" 
+                  placeholder="Ketik hashtag (tanpa #) lalu Enter. Contoh: CLIPPER" 
                   className="w-full px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-white placeholder:text-white/40" 
                 />
                 <p className="text-xs text-white/50 mt-1">Video harus memiliki salah satu hashtag ini untuk dihitung dalam kampanye</p>
@@ -1271,7 +1271,7 @@ export default function CampaignsPage() {
               {/* No participant input at create-time; use Import after campaign created */}
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-white/10 text-white/80 hover:bg-white/5">Batal</button>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white">Simpan</button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white">Simpan</button>
               </div>
             </form>
           </div>
@@ -1295,9 +1295,9 @@ export default function CampaignsPage() {
                 <label className="block text-sm text-white/80 mb-1">Hashtags</label>
                 <div className="flex flex-wrap gap-2 mb-2">
                   {editHashtags.map((tag) => (
-                    <span key={tag} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-500/20 border border-blue-500/30 text-blue-300 text-sm">
+                    <span key={tag} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm">
                       {tag}
-                      <button type="button" onClick={() => removeHashtag(tag, true)} className="hover:text-blue-100">×</button>
+                      <button type="button" onClick={() => removeHashtag(tag, true)} className="hover:text-emerald-100">×</button>
                     </span>
                   ))}
                 </div>
@@ -1328,7 +1328,7 @@ export default function CampaignsPage() {
                   } else {
                     alert(data?.error || 'Gagal menyimpan');
                   }
-                }} className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-sky-500 text-white">Simpan</button>
+                }} className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 text-white">Simpan</button>
               </div>
             </div>
           </div>
@@ -1421,8 +1421,8 @@ export default function CampaignsPage() {
                   datasets: (()=>{
                     const pick = (s:any)=> compareMetric==='likes'? s.likes : (compareMetric==='comments'? s.comments : s.views);
                     const arr:any[] = [];
-                    if (showTotal) arr.push({ label: 'Total', data: userSeries.map((s:any)=> pick(s)), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.12)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 6 });
-                    if (showTikTok) arr.push({ label: 'TikTok', data: (userSeriesTT||[]).map((s:any)=> pick(s)), borderColor: '#06b6d4', backgroundColor: 'rgba(6,182,212,0.06)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 6 });
+                    if (showTotal) arr.push({ label: 'Total', data: userSeries.map((s:any)=> pick(s)), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.12)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 6 });
+                    if (showTikTok) arr.push({ label: 'TikTok', data: (userSeriesTT||[]).map((s:any)=> pick(s)), borderColor: '#14b8a6', backgroundColor: 'rgba(6,182,212,0.06)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 6 });
                     if (showInstagram) arr.push({ label: 'Instagram', data: (userSeriesIG||[]).map((s:any)=> pick(s)), borderColor: '#f43f5e', backgroundColor: 'rgba(244,63,94,0.06)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 6 });
                     if (showYouTube) arr.push({ label: 'YouTube', data: (userSeriesYT||[]).map((s:any)=> pick(s)), borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.06)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 6 });
                     return arr;

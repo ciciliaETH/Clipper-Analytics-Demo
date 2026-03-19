@@ -13,7 +13,7 @@ export const maxDuration = 60; // 60 seconds - Vercel Hobby plan limit
 const AGGREGATOR_BASE = process.env.AGGREGATOR_API_BASE || 'http://202.10.44.90/api/v1';
 const AGGREGATOR_ENABLED = process.env.AGGREGATOR_ENABLED !== '0'; // Default: enabled
 const AGGREGATOR_UNLIMITED = process.env.AGGREGATOR_UNLIMITED !== '0'; // Default: unlimited
-const AGGREGATOR_MAX_PAGES = Number(process.env.AGGREGATOR_MAX_PAGES || '50'); // 50 pages x 100 = 5000 videos per window
+const AGGREGATOR_MAX_PAGES = Number(process.env.AGGREGATOR_MAX_PAGES || '10'); // 10 pages x 100 = 1000 videos per window (capped for speed)
 const AGGREGATOR_PER_PAGE = Number(process.env.AGGREGATOR_PER_PAGE || '100'); // 100 per page (faster)
 const AGGREGATOR_RATE_MS = Number(process.env.AGGREGATOR_RATE_MS || '100'); // 100ms delay (fast, aggregator is local)
 
@@ -138,7 +138,7 @@ async function fetchFromAggregator(
   
   // Fetch in reverse chronological order (newest to oldest)
   const fetchStartTime = Date.now();
-  const MAX_FETCH_TIME_MS = 50000; // 50s hard limit to fit within 60s Vercel timeout
+  const MAX_FETCH_TIME_MS = 25000; // 25s hard limit - aggregator is slow, leave room for DB writes
   while (windowEnd > startBound && emptyWindows < 3) {
     // Time guard: stop if we're approaching the timeout
     if (Date.now() - fetchStartTime > MAX_FETCH_TIME_MS) {
@@ -177,12 +177,13 @@ async function fetchFromAggregator(
         url.searchParams.set('end', windowEndStr);
         if (cursor) url.searchParams.set('cursor', cursor);
         
+        const pageTimeLeft = Math.max(3000, MAX_FETCH_TIME_MS - (Date.now() - fetchStartTime));
         const response = await fetch(url.toString(), {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
             'Accept': 'application/json'
           },
-          signal: AbortSignal.timeout(30000)
+          signal: AbortSignal.timeout(Math.min(15000, pageTimeLeft))
         });
         
         if (!response.ok) {
@@ -511,6 +512,9 @@ export async function GET(request: Request, context: any) {
   const endBound = endParam ? new Date(endParam + 'T23:59:59.999Z') : null;
   const allParam = urlObj.searchParams.get('all');
   const countParam = urlObj.searchParams.get('count');
+  // Time budget hint from caller (e.g., refresh-all) to ensure we return before their timeout
+  const timeBudgetParam = Number(urlObj.searchParams.get('time_budget_ms') || '') || undefined;
+  const effectiveTimeBudget = Math.max(5000, Math.min(55000, timeBudgetParam ?? 25000)); // Default 25s, max 55s
 
   // Ensure user exists
   let { data: userData } = await admin
@@ -991,6 +995,7 @@ export async function GET(request: Request, context: any) {
     let videos: any[] = [];
     let telemetry: any = undefined;
     const FORCE_RAPID = rapidParam === '1';
+    const outerFetchStart = Date.now(); // Track overall fetch start for time budgeting
     
     // AGGREGATOR UNLIMITED FETCH - 90-DAY ROLLING WINDOWS (cursor-based)
     // Uses same format as top-level fetchFromAggregator: date strings + cursor pagination
@@ -1003,7 +1008,7 @@ export async function GET(request: Request, context: any) {
       const seenIds = new Set<string>();
       let totalPages = 0;
       const fetchStartTime = Date.now();
-      const MAX_FETCH_TIME_MS = 50000; // 50s hard limit for Vercel 60s timeout
+      const MAX_FETCH_TIME_MS = effectiveTimeBudget; // Controlled by time_budget_ms param (default 25s)
 
       // Calculate date range
       const aggEnd = endBound ? new Date(endBound) : new Date();
@@ -1043,7 +1048,10 @@ export async function GET(request: Request, context: any) {
             if (cursor) url.searchParams.set('cursor', cursor);
 
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 30000);
+            // Per-page timeout: use remaining budget or 15s max (aggregator is slow)
+            const pageTimeLeft = Math.max(3000, MAX_FETCH_TIME_MS - (Date.now() - fetchStartTime));
+            const pageTimeout = Math.min(15000, pageTimeLeft);
+            const timer = setTimeout(() => controller.abort(), pageTimeout);
             const res = await fetch(url.toString(), {
               headers: { 'User-Agent': 'Mozilla/5.0', 'Accept': 'application/json' },
               signal: controller.signal
@@ -1132,8 +1140,11 @@ export async function GET(request: Request, context: any) {
     // SUPPLEMENT: If aggregator returned few videos, also try RapidAPI to get more
     // This catches videos that the aggregator hasn't indexed
     const aggCount = videos.length;
-    if (aggCount < 200) { // likely missing videos if under 200
-      console.log(`[TikTok Fetch] Aggregator returned only ${aggCount} videos, supplementing with RapidAPI...`);
+    // Calculate remaining time budget for RapidAPI supplement
+    const elapsedSoFar = Date.now() - outerFetchStart;
+    const remainingBudget = Math.max(0, effectiveTimeBudget - elapsedSoFar - 3000); // Reserve 3s for DB writes
+    if (aggCount < 200 && remainingBudget > 5000) { // Only supplement if we have >5s left
+      console.log(`[TikTok Fetch] Aggregator returned only ${aggCount} videos, supplementing with RapidAPI (${Math.round(remainingBudget/1000)}s budget)...`);
       try {
         const seenVids = new Set<string>();
         for (const v of videos) {
@@ -1145,10 +1156,10 @@ export async function GET(request: Request, context: any) {
         let rapidCursor: string | undefined = undefined;
         let rapidPage = 0;
         let rapidAdded = 0;
-        const rapidMaxPages = 20; // Cap at 20 pages to avoid timeout
+        const rapidMaxPages = 10; // Cap at 10 pages to avoid timeout
         const rapidStart = Date.now();
 
-        while (rapidPage < rapidMaxPages && (Date.now() - rapidStart) < 25000) {
+        while (rapidPage < rapidMaxPages && (Date.now() - rapidStart) < remainingBudget) {
           rapidPage++;
           const rapidUrl = `https://${TIKTOK_RAPID_HOST}/user/posts?unique_id=@${encodeURIComponent(normalized)}&count=${rapidPerPage}${rapidCursor ? `&cursor=${rapidCursor}` : ''}`;
           try {
@@ -1191,6 +1202,8 @@ export async function GET(request: Request, context: any) {
       } catch (err: any) {
         console.error(`[TikTok Fetch] RapidAPI supplement failed:`, err.message);
       }
+    } else if (aggCount < 200) {
+      console.log(`[TikTok Fetch] Skipping RapidAPI supplement - insufficient time budget (${Math.round(remainingBudget/1000)}s remaining)`);
     }
 
     // FINAL RESULT LOG

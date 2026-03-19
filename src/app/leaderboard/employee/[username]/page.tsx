@@ -169,10 +169,10 @@ export default function EmployeeVideosPage() {
             </div>
 
             <a href={v.link} target="_blank" rel="noopener noreferrer" className="block mb-4 group">
-              <div className="text-white/90 font-medium line-clamp-2 min-h-[2.5rem] text-sm group-hover:text-blue-400 transition-colors" title={v.title || v.caption}>
+              <div className="text-white/90 font-medium line-clamp-2 min-h-[2.5rem] text-sm group-hover:text-emerald-400 transition-colors" title={v.title || v.caption}>
                 {v.title || v.caption || '(No description)'}
               </div>
-              <div className="mt-2 text-xs text-blue-400/80 group-hover:text-blue-400 flex items-center gap-1">
+              <div className="mt-2 text-xs text-emerald-400/80 group-hover:text-emerald-400 flex items-center gap-1">
                 <ExternalLink className="w-3 h-3" /> Buka di {v.platform === 'tiktok' ? 'TikTok' : v.platform === 'instagram' ? 'Instagram' : 'YouTube'}
               </div>
             </a>

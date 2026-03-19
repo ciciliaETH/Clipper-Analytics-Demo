@@ -7,7 +7,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { FiLogOut, FiUsers, FiBarChart, FiTrendingUp, FiMenu, FiX } from 'react-icons/fi';
 import { FiSettings } from 'react-icons/fi';
-import Image from 'next/image';
+import { FiBarChart2 } from 'react-icons/fi';
 
 export default function DashboardLayout({
   children,
@@ -37,7 +37,7 @@ export default function DashboardLayout({
     const baseClass = "flex items-center gap-2 px-3 py-2 rounded-lg transition";
     const active = isActive(href);
     return active
-      ? `${baseClass} text-white bg-blue-500/20 border border-blue-400/40`
+      ? `${baseClass} text-white bg-emerald-500/20 border border-emerald-400/40`
       : `${baseClass} text-white/80 hover:text-white hover:bg-white/5`;
   };
 
@@ -87,7 +87,7 @@ export default function DashboardLayout({
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mx-auto mb-4"></div>
           <p>Loading...</p>
         </div>
       </div>
@@ -102,23 +102,16 @@ export default function DashboardLayout({
     <div className="min-h-screen">
       {/* Navbar */}
       <nav className="sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
-        <div className="backdrop-blur-xl bg-gradient-to-r from-blue-600/10 via-sky-500/10 to-blue-400/10 glass border-b border-white/10">
+        <div className="backdrop-blur-xl bg-gradient-to-r from-emerald-600/10 via-teal-500/10 to-emerald-400/10 glass border-b border-white/10">
           {/* Wider, fluid container so kanan-kiri tidak kosong di layar lebar */}
           <div className="w-full max-w-screen-2xl mx-auto px-3 sm:px-6 lg:px-8 xl:px-10">
             <div className="flex justify-between items-center h-14 sm:h-16">
               <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0">
-                  <Image
-                    src="/logo.png"
-                    alt="Trade With Suli"
-                    width={40}
-                    height={40}
-                    className="w-full h-full object-contain"
-                    priority
-                  />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shrink-0">
+                  <FiBarChart2 size={20} className="text-white" />
                 </div>
-                <h1 className="hidden sm:block text-lg sm:text-xl font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[40vw]"><span className="bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">Trade With Suli</span></h1>
-                <span className="hidden md:inline-flex text-xs px-2 py-1 rounded-full bg-white/5 border border-white/10 text-white/60 shrink-0">Clipper</span>
+                <h1 className="hidden sm:block text-lg sm:text-xl font-semibold tracking-tight whitespace-nowrap overflow-hidden text-ellipsis max-w-[40vw]"><span className="bg-gradient-to-r from-white to-white/70 bg-clip-text text-transparent">Clipper</span></h1>
+                <span className="hidden md:inline-flex text-xs px-2 py-1 rounded-full bg-white/5 border border-white/10 text-white/60 shrink-0">Analytics</span>
               </div>
 
               <div className="flex items-center gap-2 sm:gap-4">

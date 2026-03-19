@@ -329,7 +329,7 @@ export default function WeeklyDataInput() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full md:w-auto px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded-lg font-medium transition-colors"
+              className="w-full md:w-auto px-6 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 text-white rounded-lg font-medium transition-colors"
             >
               {loading ? 'Menyimpan...' : '💾 Simpan Data'}
             </button>
@@ -373,7 +373,7 @@ export default function WeeklyDataInput() {
                       </td>
                       <td className="py-3 px-2">
                         <span className={`px-2 py-1 rounded text-xs ${
-                          item.platform === 'TIKTOK' ? 'bg-cyan-500/20 text-cyan-300' :
+                          item.platform === 'TIKTOK' ? 'bg-teal-500/20 text-teal-300' :
                           item.platform === 'YOUTUBE' ? 'bg-red-500/20 text-red-300' :
                           'bg-pink-500/20 text-pink-300'
                         }`}>

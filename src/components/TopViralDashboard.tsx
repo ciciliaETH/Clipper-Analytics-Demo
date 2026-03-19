@@ -238,7 +238,7 @@ export default function TopViralDashboard({ campaignId, days = 30, limit = 5 }: 
                       ? 'bg-gradient-to-br from-gray-300 to-gray-400 text-gray-800'
                       : index === 2
                       ? 'bg-gradient-to-br from-orange-400 to-orange-600 text-orange-900'
-                      : 'bg-gradient-to-br from-blue-500 to-purple-600 text-white'
+                      : 'bg-gradient-to-br from-emerald-500 to-purple-600 text-white'
                   }`}
                 >
                   #{index + 1}
@@ -282,7 +282,7 @@ export default function TopViralDashboard({ campaignId, days = 30, limit = 5 }: 
                 {/* Metrics Grid */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 mt-2 sm:mt-3">
                   <div className="flex items-center gap-1.5 sm:gap-2">
-                    <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 flex-shrink-0" />
+                    <Eye className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 flex-shrink-0" />
                     <div>
                       <p className="text-[10px] sm:text-xs text-white/60">Views</p>
                       <p className="text-white font-semibold text-xs sm:text-base">{formatNumber(video.metrics.views)}</p>

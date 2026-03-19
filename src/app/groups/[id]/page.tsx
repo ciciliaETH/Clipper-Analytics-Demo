@@ -169,7 +169,7 @@ export default function GroupDetailPage() {
                     <td className="py-2 px-4 text-white/60">{i+1}</td>
                     <td className="py-2 px-4 text-white/90">
                       <div className="flex items-center gap-2">
-                        <Link href={`/groups/${id}/participant/${r.username}`} className="hover:text-blue-400 hover:underline">
+                        <Link href={`/groups/${id}/participant/${r.username}`} className="hover:text-emerald-400 hover:underline">
                           @{r.username}
                         </Link>
                         {(r.isHead || r.role === 'leader') && (
